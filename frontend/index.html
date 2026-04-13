@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>交易日志 — Trading Journal</title>
+  <link rel="stylesheet" href="https://unpkg.com/element-plus@2.7.8/dist/index.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f0f2f5; }
+    #app { min-height: 100vh; }
+
+    /* ── 登录/注册 ── */
+    .auth-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); padding: 16px; }
+    .auth-card { width: 100%; max-width: 420px; background: #fff; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,.2); padding: 40px 32px; }
+    .auth-card h2 { text-align: center; margin-bottom: 28px; color: #1a1a2e; font-size: 22px; }
+
+    /* ── 主布局 ── */
+    .app-layout { display: flex; height: 100vh; }
+    .app-sidebar { width: 200px; background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%); color: #fff; display: flex; flex-direction: column; flex-shrink: 0; transition: width .3s; }
+    .sidebar-logo { padding: 20px 16px; font-size: 17px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,.1); white-space: nowrap; overflow: hidden; }
+    .sidebar-logo span { color: #e94560; }
+    .sidebar-menu { flex: 1; padding: 12px 0; }
+    .menu-item { display: flex; align-items: center; gap: 10px; padding: 14px 20px; cursor: pointer; color: #aab; font-size: 14px; transition: all .2s; border-left: 3px solid transparent; white-space: nowrap; }
+    .menu-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .menu-item.active { background: rgba(233,69,96,.12); color: #e94560; border-left-color: #e94560; font-weight: 600; }
+    .menu-item .icon { font-size: 18px; width: 22px; text-align: center; flex-shrink: 0; }
+    .sidebar-footer { padding: 16px 20px; border-top: 1px solid rgba(255,255,255,.1); font-size: 12px; color: #667; overflow: hidden; }
+    .sidebar-footer .username { color: #ccc; font-size: 13px; font-weight: 500; }
+
+    /* ── 内容区 ── */
+    .app-content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 24px; background: #f5f7fa; }
+    .page-title { font-size: 20px; font-weight: 600; color: #1a1a2e; margin-bottom: 20px; }
+
+    /* ── 新建交易表单 ── */
+    .trade-form-card { width: 100%; background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,.05); }
+    .existing-group-tip { background: #fff7e6; border: 1px solid #ffd666; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; color: #8a6d3b; max-width: none; }
+    .sector-tag { display: inline-block; background: #f0f5ff; color: #1677ff; border: 1px solid #91caff; border-radius: 4px; padding: 2px 8px; font-size: 12px; margin-left: 8px; }
+
+    /* ── 交易记录 ── */
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; background: #fff; padding: 12px 16px; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+    .group-card { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+    .group-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.1); }
+    .group-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+    .group-title { font-size: 15px; font-weight: 600; color: #1a1a2e; }
+    .stock-code { color: #e94560; margin-right: 6px; }
+
+    .action-buy { color: #e94560; font-weight: 600; }
+    .action-sell { color: #00b894; font-weight: 600; }
+    .profit-positive { color: #e94560; font-weight: 600; }
+    .profit-negative { color: #00b894; font-weight: 600; }
+
+    /* ── 个人中心 ── */
+    .profile-card { width: 100%; background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,.05); }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-item { background: #f8f9fb; border-radius: 10px; padding: 18px 16px; text-align: center; }
+    .stat-value { font-size: 28px; font-weight: 700; color: #1a1a2e; }
+    .stat-label { font-size: 12px; color: #999; margin-top: 4px; }
+    .profile-item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+    .profile-label { color: #999; font-size: 14px; }
+    .profile-value { color: #333; font-size: 14px; font-weight: 500; }
+
+    .empty-tip { text-align: center; padding: 50px 0; color: #aaa; }
+    .empty-tip p { margin-top: 10px; font-size: 14px; }
+
+    /* ── 响应式 ── */
+    @media (max-width: 768px) {
+      .app-sidebar { width: 56px; }
+      .sidebar-logo { font-size: 14px; padding: 14px 8px; text-align: center; }
+      .sidebar-logo .logo-text { display: none; }
+      .menu-item .label { display: none; }
+      .menu-item { justify-content: center; padding: 14px 8px; gap: 0; }
+      .sidebar-footer { padding: 10px 8px; text-align: center; }
+      .sidebar-footer .username { display: none; }
+      .app-content { padding: 12px; }
+      .trade-form-card { padding: 16px; }
+      .toolbar { padding: 10px 12px; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 480px) {
+      .auth-card { padding: 28px 20px; }
+      .stat-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ 登录页 ═══ -->
+  <div v-if="!loggedIn && authPage === 'login'" class="auth-container">
+    <div class="auth-card">
+      <h2>🔐 用户登录</h2>
+      <el-form :model="loginForm" label-position="top">
+        <el-form-item label="用户名"><el-input v-model="loginForm.username" placeholder="请输入用户名" clearable @keyup.enter="handleLogin" /></el-form-item>
+        <el-form-item label="密码"><el-input v-model="loginForm.password" type="password" placeholder="请输入密码" show-password clearable @keyup.enter="handleLogin" /></el-form-item>
+        <el-button type="primary" style="width:100%;height:42px;margin-top:8px" @click="handleLogin" :loading="authLoading">登 录</el-button>
+      </el-form>
+      <div style="text-align:center;margin-top:18px"><span style="color:#999;font-size:13px">还没有账号？</span><a href="javascript:void(0)" @click="authPage='register'" style="color:#409eff;font-size:13px;cursor:pointer">立即注册</a></div>
+    </div>
+  </div>
+
+  <!-- ═══ 注册页 ═══ -->
+  <div v-if="!loggedIn && authPage === 'register'" class="auth-container">
+    <div class="auth-card">
+      <h2>📝 新用户注册</h2>
+      <el-form :model="registerForm" label-position="top">
+        <el-form-item label="用户名" required><el-input v-model="registerForm.username" placeholder="请设置用户名" clearable /></el-form-item>
+        <el-form-item label="密码" required><el-input v-model="registerForm.password" type="password" placeholder="请设置密码（≥6位）" show-password clearable /></el-form-item>
+        <el-form-item label="确认密码" required>
+          <el-input v-model="registerForm.confirmPassword" type="password" placeholder="请再次输入密码" show-password clearable @keyup.enter="handleRegister" />
+          <div v-if="registerForm.confirmPassword && registerForm.password !== registerForm.confirmPassword" style="color:#e94560;font-size:12px;margin-top:4px">⚠ 两次密码输入不一致</div>
+        </el-form-item>
+        <el-button type="success" style="width:100%;height:42px;margin-top:8px" @click="handleRegister" :loading="authLoading">注 册</el-button>
+      </el-form>
+      <div style="text-align:center;margin-top:18px"><span style="color:#999;font-size:13px">已有账号？</span><a href="javascript:void(0)" @click="authPage='login'" style="color:#409eff;font-size:13px;cursor:pointer">返回登录</a></div>
+    </div>
+  </div>
+
+  <!-- ═══ 主界面 ═══ -->
+  <div v-if="loggedIn" class="app-layout">
+    <!-- 侧边栏 -->
+    <div class="app-sidebar">
+      <div class="sidebar-logo">📈 <span class="logo-text">Trading Journal</span></div>
+      <div class="sidebar-menu">
+        <div class="menu-item" :class="{active:currentPage==='new-trade'}" @click="currentPage='new-trade'"><span class="icon">📝</span><span class="label">新建交易</span></div>
+        <div class="menu-item" :class="{active:currentPage==='history'}" @click="goHistory"><span class="icon">📊</span><span class="label">交易记录</span></div>
+        <div class="menu-item" :class="{active:currentPage==='profile'}" @click="goProfile"><span class="icon">👤</span><span class="label">个人中心</span></div>
+      </div>
+      <div class="sidebar-footer"><div class="username">👤 {{ user.username }}</div></div>
+    </div>
+
+    <!-- 内容区 -->
+    <div class="app-content">
+
+      <!-- ═══ 新建交易 ═══ -->
+      <div v-show="currentPage==='new-trade'">
+        <div class="page-title">📝 新建交易记录</div>
+        <div v-if="matchedGroup" class="existing-group-tip">
+          💡 股票 <b>{{ matchedGroup.stock_code }} {{ matchedGroup.stock_name }}</b> 已有进行中的交易组，新记录将自动添加到该组。
+        </div>
+        <div class="trade-form-card">
+          <el-form :model="tf" label-width="90px" label-position="right">
+            <el-row :gutter="20">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="交易日期" required>
+                  <el-date-picker v-model="tf.trade_date" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width:100%" />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="操作类型" required>
+                  <el-radio-group v-model="tf.action" style="width:100%">
+                    <el-radio-button value="buy" style="width:50%">🔴 买入</el-radio-button>
+                    <el-radio-button value="sell" style="width:50%">🟢 卖出</el-radio-button>
+                  </el-radio-group>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-row :gutter="20">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="股票代码" required>
+                  <el-autocomplete v-model="tf.stock_code" :fetch-suggestions="searchByCode" placeholder="输入代码如 600519"
+                    clearable value-key="code" @select="onCodeSelect" @blur="onCodeBlur" style="width:100%">
+                    <template #default="{ item }"><span style="color:#e94560;margin-right:8px">{{ item.code }}</span>{{ item.name }}</template>
+                  </el-autocomplete>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="股票名称" required>
+                  <el-autocomplete v-model="tf.stock_name" :fetch-suggestions="searchByName" placeholder="输入名称如 贵州茅台"
+                    clearable value-key="name" @select="onNameSelect" @blur="onNameBlur" style="width:100%">
+                    <template #default="{ item }"><span style="color:#e94560;margin-right:8px">{{ item.code }}</span>{{ item.name }}</template>
+                  </el-autocomplete>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-row :gutter="20">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="所属板块">
+                  <el-input v-model="tf.sector" placeholder="自动获取中..." readonly>
+                    <template #prefix><span style="color:#999">🏭</span></template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="操作价格" required>
+                  <el-input v-model.number="tf.price" placeholder="0.00" type="number" step="0.01">
+                    <template #prepend>¥</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-row :gutter="20">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="仓位比例" required>
+                  <el-input v-model.number="tf.position_pct" placeholder="0-100" type="number" :min="0" :max="100">
+                    <template #append>%</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="盈利比例">
+                  <el-input v-model.number="tf.profit_pct" placeholder="可选" type="number" step="0.1">
+                    <template #append>%</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-row :gutter="20">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="操作评分">
+                  <el-input v-model.number="tf.rating" placeholder="1-10 分" type="number" :min="1" :max="10">
+                    <template #append>分</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-form-item label="复盘总结">
+              <el-input v-model="tf.summary" type="textarea" :rows="6" resize="vertical"
+                placeholder="记录你的交易思考：&#10;&#10;1. 买入/卖出理由是什么？&#10;2. 当时的市场环境如何？&#10;3. 情绪管理是否到位？&#10;4. 有哪些可以改进的地方？" />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" size="large" @click="submitTrade" :loading="submitLoading" style="width:160px">提交记录</el-button>
+              <el-button size="large" @click="resetTF" style="margin-left:12px">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+      </div>
+
+      <!-- ═══ 交易记录 ═══ -->
+      <div v-show="currentPage==='history'">
+        <div class="page-title">📊 交易记录</div>
+        <div class="toolbar">
+          <span style="font-size:14px;color:#666">展示方式：</span>
+          <el-radio-group v-model="viewMode" @change="fetchHistory">
+            <el-radio-button value="stock">按股票</el-radio-button>
+            <el-radio-button value="time">按时间</el-radio-button>
+          </el-radio-group>
+          <el-select v-if="viewMode==='time'" v-model="timeOrder" style="width:130px" @change="fetchHistory">
+            <el-option label="最新优先 ↓" value="desc" /><el-option label="最早优先 ↑" value="asc" />
+          </el-select>
+          <div style="flex:1"></div>
+          <el-button type="primary" plain @click="currentPage='new-trade'">＋ 新建交易</el-button>
+        </div>
+
+        <!-- 按股票 -->
+        <template v-if="viewMode==='stock'">
+          <div v-if="hGroups.length===0" class="empty-tip"><p style="font-size:36px">📭</p><p>暂无交易记录</p></div>
+          <div v-for="g in hGroups" :key="g.id" class="group-card">
+            <div class="group-header">
+              <div>
+                <span class="group-title"><span class="stock-code">{{ g.stock_code }}</span>{{ g.stock_name }}</span>
+                <span v-if="g.sector" class="sector-tag">{{ g.sector }}</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <el-button size="small" type="primary" plain @click="addToGroup(g)">+ 补充记录</el-button>
+                <el-popconfirm title="确认删除整组交易？" @confirm="deleteGroup(g)"><template #reference><el-button size="small" type="danger" plain>删除</el-button></template></el-popconfirm>
+              </div>
+            </div>
+            <el-table :data="g.records" stripe size="small" border style="width:100%">
+              <el-table-column label="日期" prop="trade_date" width="110" />
+              <el-table-column label="操作" width="65"><template #default="{row}"><span :class="row.action==='buy'?'action-buy':'action-sell'">{{ row.action==='buy'?'买入':'卖出' }}</span></template></el-table-column>
+              <el-table-column label="价格" width="100"><template #default="{row}">¥{{ Number(row.price).toFixed(2) }}</template></el-table-column>
+              <el-table-column label="仓位" width="70"><template #default="{row}">{{ row.position_pct }}%</template></el-table-column>
+              <el-table-column label="盈利" width="80"><template #default="{row}"><span v-if="row.profit_pct!=null" :class="row.profit_pct>=0?'profit-positive':'profit-negative'">{{ row.profit_pct>0?'+':'' }}{{ row.profit_pct }}%</span><span v-else style="color:#ccc">—</span></template></el-table-column>
+              <el-table-column label="评分" width="60"><template #default="{row}">{{ row.rating || '—' }}</template></el-table-column>
+              <el-table-column label="复盘总结" prop="summary" min-width="200" show-overflow-tooltip />
+              <el-table-column label="操作" width="110" fixed="right"><template #default="{row}"><el-button link type="primary" size="small" @click="openEditRecord(g,row)">编辑</el-button><el-popconfirm title="删除？" @confirm="deleteRecord(row)"><template #reference><el-button link type="danger" size="small">删除</el-button></template></el-popconfirm></template></el-table-column>
+            </el-table>
+          </div>
+          <div v-if="hTotal > 0" style="text-align:right;margin-top:12px">
+            <el-pagination background layout="total, sizes, prev, pager, next" :total="hTotal" v-model:current-page="hPage" v-model:page-size="hPageSize" :page-sizes="[10,20,50,100]" @current-change="fetchHistory" @size-change="fetchHistory" />
+          </div>
+        </template>
+
+        <!-- 按时间 -->
+        <template v-if="viewMode==='time'">
+          <div v-if="hFlat.length===0" class="empty-tip"><p style="font-size:36px">📭</p><p>暂无交易记录</p></div>
+          <div v-else class="group-card" style="overflow-x:auto">
+            <el-table :data="hFlat" stripe size="small" border style="width:100%">
+              <el-table-column label="日期" prop="trade_date" width="110" />
+              <el-table-column label="股票" min-width="140"><template #default="{row}"><span class="stock-code" style="font-weight:600">{{ row.stock_code }}</span>{{ row.stock_name }}<span v-if="row.sector" class="sector-tag">{{ row.sector }}</span></template></el-table-column>
+              <el-table-column label="操作" width="65"><template #default="{row}"><span :class="row.action==='buy'?'action-buy':'action-sell'">{{ row.action==='buy'?'买入':'卖出' }}</span></template></el-table-column>
+              <el-table-column label="价格" width="100"><template #default="{row}">¥{{ Number(row.price).toFixed(2) }}</template></el-table-column>
+              <el-table-column label="仓位" width="70"><template #default="{row}">{{ row.position_pct }}%</template></el-table-column>
+              <el-table-column label="盈利" width="80"><template #default="{row}"><span v-if="row.profit_pct!=null" :class="row.profit_pct>=0?'profit-positive':'profit-negative'">{{ row.profit_pct>0?'+':'' }}{{ row.profit_pct }}%</span><span v-else style="color:#ccc">—</span></template></el-table-column>
+              <el-table-column label="评分" width="60"><template #default="{row}">{{ row.rating || '—' }}</template></el-table-column>
+              <el-table-column label="复盘总结" prop="summary" min-width="200" show-overflow-tooltip />
+            </el-table>
+          </div>
+          <div v-if="hTotal > 0" style="text-align:right;margin-top:12px">
+            <el-pagination background layout="total, sizes, prev, pager, next" :total="hTotal" v-model:current-page="hPage" v-model:page-size="hPageSize" :page-sizes="[10,20,50,100]" @current-change="fetchHistory" @size-change="fetchHistory" />
+          </div>
+        </template>
+      </div>
+
+      <!-- ═══ 个人中心 ═══ -->
+      <div v-show="currentPage==='profile'">
+        <div class="page-title">👤 个人中心</div>
+        <div class="profile-card">
+          <div class="stat-grid">
+            <div class="stat-item"><div class="stat-value" style="color:#e94560">{{ pStats.total_records }}</div><div class="stat-label">操作次数</div></div>
+            <div class="stat-item"><div class="stat-value" style="color:#1677ff">{{ pStats.holding_stocks }}</div><div class="stat-label">持股数量</div></div>
+            <div class="stat-item"><div class="stat-value" style="color:#00b894">{{ pStats.total_groups }}</div><div class="stat-label">交易组数</div></div>
+            <div class="stat-item"><div class="stat-value" style="color:#f7ba2a">{{ pStats.open_groups }}</div><div class="stat-label">进行中</div></div>
+          </div>
+          <div class="profile-item"><span class="profile-label">用户名</span><span class="profile-value">{{ user.username }}</span></div>
+          <div class="profile-item"><span class="profile-label">注册时间</span><span class="profile-value">{{ user.created_at ? user.created_at.slice(0,10) : '—' }}</span></div>
+          <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap">
+            <el-button type="primary" @click="exportExcel" :loading="exportLoading">📥 导出 Excel</el-button>
+            <el-button type="danger" plain @click="logout">退出登录</el-button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 编辑记录 ═══ -->
+  <el-dialog v-model="editDlg" title="编辑交易记录" width="520px" destroy-on-close>
+    <el-form :model="ef" label-width="80px">
+      <el-form-item label="交易日期"><el-date-picker v-model="ef.trade_date" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
+      <el-form-item label="操作类型"><el-radio-group v-model="ef.action"><el-radio value="buy">买入</el-radio><el-radio value="sell">卖出</el-radio></el-radio-group></el-form-item>
+      <el-form-item label="操作价格"><el-input v-model.number="ef.price" type="number" step="0.01"><template #prepend>¥</template></el-input></el-form-item>
+      <el-form-item label="仓位比例"><el-input v-model.number="ef.position_pct" type="number"><template #append>%</template></el-input></el-form-item>
+      <el-form-item label="盈利比例"><el-input v-model.number="ef.profit_pct" type="number" step="0.1"><template #append>%</template></el-input></el-form-item>
+      <el-form-item label="操作评分"><el-input v-model.number="ef.rating" type="number" :min="1" :max="10"><template #append>分</template></el-input></el-form-item>
+      <el-form-item label="复盘总结"><el-input v-model="ef.summary" type="textarea" :rows="5" resize="vertical" /></el-form-item>
+    </el-form>
+    <template #footer><el-button @click="editDlg=false">取消</el-button><el-button type="primary" @click="saveEdit" :loading="submitLoading">保存</el-button></template>
+  </el-dialog>
+
+  <!-- ═══ 补充记录 ═══ -->
+  <el-dialog v-model="appendDlg" :title="'补充记录 — '+(appendGrp?appendGrp.stock_code+' '+appendGrp.stock_name:'')" width="520px" destroy-on-close>
+    <el-form :model="af" label-width="80px">
+      <el-form-item label="交易日期"><el-date-picker v-model="af.trade_date" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
+      <el-form-item label="操作类型"><el-radio-group v-model="af.action"><el-radio value="buy">买入</el-radio><el-radio value="sell">卖出</el-radio></el-radio-group></el-form-item>
+      <el-form-item label="操作价格"><el-input v-model.number="af.price" type="number" step="0.01"><template #prepend>¥</template></el-input></el-form-item>
+      <el-form-item label="仓位比例"><el-input v-model.number="af.position_pct" type="number"><template #append>%</template></el-input></el-form-item>
+      <el-form-item label="盈利比例"><el-input v-model.number="af.profit_pct" type="number" step="0.1"><template #append>%</template></el-input></el-form-item>
+      <el-form-item label="操作评分"><el-input v-model.number="af.rating" type="number" :min="1" :max="10"><template #append>分</template></el-input></el-form-item>
+      <el-form-item label="复盘总结"><el-input v-model="af.summary" type="textarea" :rows="5" resize="vertical" placeholder="记录交易思考..." /></el-form-item>
+    </el-form>
+    <template #footer><el-button @click="appendDlg=false">取消</el-button><el-button type="primary" @click="submitAppend" :loading="submitLoading">提交</el-button></template>
+  </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/element-plus@2.7.8/dist/index.full.min.js"></script>
+<script>
+const { createApp, ref, reactive, onMounted } = Vue;
+const API = '/api';
+function authH() { const t = localStorage.getItem('token'); return t ? { Authorization: 'Bearer ' + t } : {}; }
+async function apiFetch(url, opts = {}) {
+  const res = await fetch(API + url, { headers: { 'Content-Type': 'application/json', ...authH(), ...opts.headers }, ...opts });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.msg || '请求失败');
+  return data;
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+
+createApp({
+  setup() {
+    /* ── Auth ── */
+    const loggedIn = ref(false), user = ref({}), authPage = ref('login'), authLoading = ref(false);
+    const loginForm = reactive({ username: '', password: '' });
+    const registerForm = reactive({ username: '', password: '', confirmPassword: '' });
+
+    async function handleLogin() {
+      if (!loginForm.username || !loginForm.password) { ElementPlus.ElMessage.warning('请填写用户名和密码'); return; }
+      authLoading.value = true;
+      try { const d = await apiFetch('/auth/login', { method:'POST', body:JSON.stringify(loginForm) }); localStorage.setItem('token',d.token); user.value=d.user; loggedIn.value=true; ElementPlus.ElMessage.success('登录成功'); fetchHistory(); }
+      catch(e) { ElementPlus.ElMessage.error(e.message); } finally { authLoading.value=false; }
+    }
+    async function handleRegister() {
+      if (!registerForm.username) { ElementPlus.ElMessage.warning('请填写用户名'); return; }
+      if (!registerForm.password || registerForm.password.length<6) { ElementPlus.ElMessage.warning('密码至少6位'); return; }
+      if (registerForm.password !== registerForm.confirmPassword) { ElementPlus.ElMessage.error('两次密码不一致'); return; }
+      authLoading.value = true;
+      try { await apiFetch('/auth/register', { method:'POST', body:JSON.stringify({username:registerForm.username,password:registerForm.password}) }); ElementPlus.ElMessage.success('注册成功！请登录'); loginForm.username=registerForm.username; loginForm.password=''; authPage.value='login'; }
+      catch(e) { ElementPlus.ElMessage.error(e.message); } finally { authLoading.value=false; }
+    }
+    function logout() { localStorage.removeItem('token'); loggedIn.value=false; user.value={}; authPage.value='login'; currentPage.value='new-trade'; }
+
+    /* ── Nav ── */
+    const currentPage = ref('new-trade');
+    function goHistory() { currentPage.value='history'; fetchHistory(); }
+    function goProfile() { currentPage.value='profile'; fetchStats(); }
+
+    /* ── Trade Form ── */
+    const tf = reactive({ trade_date:today(), stock_code:'', stock_name:'', sector:'', action:'buy', price:null, position_pct:50, profit_pct:null, rating:null, summary:'' });
+    const matchedGroup = ref(null);
+    const submitLoading = ref(false);
+    let _searchTimer = null;
+
+    function resetTF() { Object.assign(tf, { trade_date:today(), stock_code:'', stock_name:'', sector:'', action:'buy', price:null, position_pct:50, profit_pct:null, rating:null, summary:'' }); matchedGroup.value=null; }
+
+    // 代码联想
+    function searchByCode(qs, cb) {
+      if (!qs || qs.length < 1) { cb([]); return; }
+      clearTimeout(_searchTimer);
+      _searchTimer = setTimeout(async () => {
+        try { const r = await fetch(API+'/stock/search?by=code&q='+encodeURIComponent(qs)); const d = await r.json(); cb(d); } catch { cb([]); }
+      }, 300);
+    }
+    // 名称联想
+    function searchByName(qs, cb) {
+      if (!qs || qs.length < 1) { cb([]); return; }
+      clearTimeout(_searchTimer);
+      _searchTimer = setTimeout(async () => {
+        try { const r = await fetch(API+'/stock/search?by=name&q='+encodeURIComponent(qs)); const d = await r.json(); cb(d); } catch { cb([]); }
+      }, 300);
+    }
+
+    async function fillStockInfo(code) {
+      if (!code) return;
+      // 获取板块
+      try { const r = await fetch(API+'/stock/sector?code='+code); if (r.ok) { const d = await r.json(); tf.sector = d.sector || ''; } } catch {}
+      // 获取开盘价
+      try { const r = await fetch(API+'/stock/price?code='+code); if (r.ok) { const d = await r.json(); if (d.open && d.open > 0) tf.price = d.open; } } catch {}
+      // 检查已有交易组
+      try { const arr = await apiFetch('/trades/search-group?stock_code='+encodeURIComponent(code)); matchedGroup.value = arr.length > 0 ? arr[0] : null; } catch { matchedGroup.value = null; }
+    }
+
+    function onCodeSelect(item) { tf.stock_code = item.code; tf.stock_name = item.name; fillStockInfo(item.code); }
+    function onNameSelect(item) { tf.stock_code = item.code; tf.stock_name = item.name; fillStockInfo(item.code); }
+
+    async function onCodeBlur() {
+      const code = tf.stock_code.trim();
+      if (!code) return;
+      if (!tf.stock_name) {
+        try { const r = await fetch(API+'/stock/info?code='+encodeURIComponent(code)); if (r.ok) { const d = await r.json(); tf.stock_name=d.name; fillStockInfo(code); } else { const d = await r.json(); ElementPlus.ElMessage.error(d.msg||'股票代码无效'); } }
+        catch { ElementPlus.ElMessage.error('查询失败'); }
+      }
+    }
+    async function onNameBlur() {
+      const name = tf.stock_name.trim();
+      if (!name) return;
+      if (!tf.stock_code) {
+        try { const r = await fetch(API+'/stock/info?name='+encodeURIComponent(name)); if (r.ok) { const d = await r.json(); tf.stock_code=d.code; fillStockInfo(d.code); } else { const d = await r.json(); ElementPlus.ElMessage.error(d.msg||'股票名称无效'); } }
+        catch { ElementPlus.ElMessage.error('查询失败'); }
+      }
+    }
+
+    async function submitTrade() {
+      if (!tf.trade_date) { ElementPlus.ElMessage.warning('请选择交易日期'); return; }
+      if (!tf.stock_code.trim()) { ElementPlus.ElMessage.warning('请输入股票代码'); return; }
+      if (!tf.stock_name.trim()) { ElementPlus.ElMessage.warning('请输入股票名称'); return; }
+      if (!tf.price || tf.price <= 0) { ElementPlus.ElMessage.warning('请输入有效价格'); return; }
+      submitLoading.value = true;
+      try {
+        const body = { ...tf };
+        if (matchedGroup.value) body.group_id = matchedGroup.value.id;
+        await apiFetch('/trades/quick-create', { method:'POST', body:JSON.stringify(body) });
+        ElementPlus.ElMessage.success('交易记录已提交 ✓');
+        resetTF();
+      } catch(e) { ElementPlus.ElMessage.error(e.message); } finally { submitLoading.value=false; }
+    }
+
+    /* ── History ── */
+    const viewMode = ref('stock'), timeOrder = ref('desc');
+    const hGroups = ref([]), hFlat = ref([]), hTotal = ref(0), hPage = ref(1), hPageSize = ref(20);
+
+    async function fetchHistory() {
+      try {
+        const d = await apiFetch('/trades/all?view='+viewMode.value+'&order='+timeOrder.value+'&page='+hPage.value+'&page_size='+hPageSize.value);
+        if (viewMode.value === 'stock') { hGroups.value = d.items; } else { hFlat.value = d.items; }
+        hTotal.value = d.total;
+      } catch(e) { console.error(e); }
+    }
+
+    /* Append */
+    const appendDlg = ref(false), appendGrp = ref(null);
+    const af = reactive({ trade_date:today(), action:'sell', price:null, position_pct:50, profit_pct:null, rating:null, summary:'' });
+    function addToGroup(g) { appendGrp.value=g; Object.assign(af, { trade_date:today(), action:'sell', price:null, position_pct:50, profit_pct:null, rating:null, summary:'' }); appendDlg.value=true; }
+    async function submitAppend() {
+      if (!af.trade_date||!af.price) { ElementPlus.ElMessage.warning('请填写日期和价格'); return; }
+      submitLoading.value = true;
+      try { await apiFetch('/trades/groups/'+appendGrp.value.id+'/records', { method:'POST', body:JSON.stringify(af) }); ElementPlus.ElMessage.success('已添加'); appendDlg.value=false; fetchHistory(); }
+      catch(e) { ElementPlus.ElMessage.error(e.message); } finally { submitLoading.value=false; }
+    }
+
+    /* Edit */
+    const editDlg = ref(false), editRid = ref(null);
+    const ef = reactive({ trade_date:'', action:'buy', price:0, position_pct:50, profit_pct:null, rating:null, summary:'' });
+    function openEditRecord(g, row) { editRid.value=row.id; Object.assign(ef, { trade_date:row.trade_date, action:row.action, price:row.price, position_pct:row.position_pct, profit_pct:row.profit_pct, rating:row.rating, summary:row.summary||'' }); editDlg.value=true; }
+    async function saveEdit() {
+      submitLoading.value = true;
+      try { await apiFetch('/trades/records/'+editRid.value, { method:'PUT', body:JSON.stringify(ef) }); ElementPlus.ElMessage.success('已更新'); editDlg.value=false; fetchHistory(); }
+      catch(e) { ElementPlus.ElMessage.error(e.message); } finally { submitLoading.value=false; }
+    }
+
+    /* Delete */
+    async function deleteGroup(g) { try { await apiFetch('/trades/groups/'+g.id,{method:'DELETE'}); ElementPlus.ElMessage.success('已删除'); fetchHistory(); } catch(e){ElementPlus.ElMessage.error(e.message);} }
+    async function deleteRecord(row) { try { await apiFetch('/trades/records/'+row.id,{method:'DELETE'}); ElementPlus.ElMessage.success('已删除'); fetchHistory(); } catch(e){ElementPlus.ElMessage.error(e.message);} }
+
+    /* ── Profile / Stats ── */
+    const pStats = reactive({ total_records:0, holding_stocks:0, total_groups:0, open_groups:0 });
+    async function fetchStats() { try { const d = await apiFetch('/trades/stats'); Object.assign(pStats, d); } catch{} }
+    const exportLoading = ref(false);
+    async function exportExcel() {
+      exportLoading.value = true;
+      try {
+        const res = await fetch(API+'/trades/export', { headers: authH() });
+        if (!res.ok) throw new Error('导出失败');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href=url; a.download='trading_journal.xlsx'; a.click();
+        URL.revokeObjectURL(url);
+        ElementPlus.ElMessage.success('导出成功');
+      } catch(e) { ElementPlus.ElMessage.error(e.message); } finally { exportLoading.value=false; }
+    }
+
+    /* ── Init ── */
+    onMounted(async () => {
+      const token = localStorage.getItem('token');
+      if (token) { try { const d = await apiFetch('/auth/me'); user.value=d.user; loggedIn.value=true; fetchHistory(); } catch { localStorage.removeItem('token'); } }
+    });
+
+    return {
+      loggedIn, user, authPage, loginForm, registerForm, authLoading, handleLogin, handleRegister, logout,
+      currentPage, goHistory, goProfile,
+      tf, matchedGroup, submitLoading, resetTF, searchByCode, searchByName, onCodeSelect, onNameSelect, onCodeBlur, onNameBlur, submitTrade,
+      viewMode, timeOrder, hGroups, hFlat, hTotal, hPage, hPageSize, fetchHistory,
+      appendDlg, appendGrp, af, addToGroup, submitAppend,
+      editDlg, ef, openEditRecord, saveEdit,
+      deleteGroup, deleteRecord,
+      pStats, exportLoading, exportExcel,
+    };
+  }
+}).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

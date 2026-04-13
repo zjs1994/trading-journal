@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+.env
+.idea/
+.vscode/
+.git/
+.gitignore
+openspec/
+.claude/
+*.md
+mysql_data/
+.DS_Store
